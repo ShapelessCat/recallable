@@ -23,6 +23,6 @@ impl_from = []
 
 [dependencies]
 proc-macro-crate = "3.5.0"
-proc-macro2 = "1.0.106"
-quote = "1.0.45"
-syn = { version = "3.0.0", features = ["full", "visit", "extra-traits"] }
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "3.0.10", features = ["full", "visit", "extra-traits"] }
