@@ -22,6 +22,12 @@ jobs:
           # Optional: enable caching for dependencies
           cache-key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
+
+      - name: Check dependencies with cargo-deny
+        run: cargo deny --all-features check
+
       - name: Build
         run: cargo build --verbose
 
@@ -76,6 +82,12 @@ jobs:
         with:
           toolchain: 1.88.0
           cache-key: ${{ runner.os }}-cargo-msrv-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
+
+      - name: Check dependencies with cargo-deny
+        run: cargo deny --all-features check
 
       - name: Build with MSRV
         run: cargo build --verbose
