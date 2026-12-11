@@ -95,6 +95,9 @@ jobs:
       - name: Run tests with default features (support serde)
         run: cargo test --verbose --package recallable
 
+      - name: Run recallable-macro unit tests with MSRV
+        run: cargo test --verbose --package recallable-macro --all-features
+
       - name: Run default-feature examples
         run: |
           cargo run --verbose --package recallable --example basic_model
