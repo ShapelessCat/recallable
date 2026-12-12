@@ -8,15 +8,13 @@ use crate::context::SERDE_ENABLED;
 use crate::context::internal::shared::FieldMember;
 use crate::context::internal::shared::bounds::MementoTraitSpec;
 use crate::context::internal::shared::codegen::CodegenItemIr;
-use crate::context::internal::shared::fields::{
-    FieldIr, FieldStrategy, collect_field_irs, has_recallable_skip_attr,
-};
+use crate::context::internal::shared::fields::{FieldIr, FieldStrategy, collect_field_irs};
 use crate::context::internal::shared::generics::{
     GenericParamLookup, GenericParamPlan, collect_marker_param_indices, plan_memento_generics,
 };
 use crate::context::internal::shared::item::has_skip_memento_default_derives;
 use crate::context::internal::shared::lifetime::{
-    collect_item_lifetimes, is_phantom_data, validate_no_borrowed_fields,
+    collect_item_lifetimes, validate_no_borrowed_fields,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +72,24 @@ const ENUM_RECALL_MANUAL_ONLY_ERROR: &str = "enum `Recall` derive requires assig
      implement `Recall` or `TryRecall` manually";
 const ENUM_MODEL_MANUAL_ONLY_ERROR: &str = "`#[recallable_model]` on enums requires assignment-only variants; complex enums should \
      derive `Recallable` and implement `Recall` or `TryRecall` manually";
+
+fn is_absolute_phantom_data(ty: &syn::Type) -> bool {
+    let syn::Type::Path(ty) = ty else {
+        return false;
+    };
+    if ty.qself.is_some() || ty.path.leading_colon.is_none() {
+        return false;
+    }
+    let mut segments = ty.path.segments.iter();
+    matches!(
+        (segments.next(), segments.next(), segments.next(), segments.next()),
+        (Some(root), Some(module), Some(name), None)
+            if (root.ident == "core" || root.ident == "std")
+                && root.arguments.is_none()
+                && module.ident == "marker" && module.arguments.is_none()
+                && name.ident == "PhantomData"
+    )
+}
 
 fn collect_variant_irs<'a>(
     variants: &'a syn::punctuated::Punctuated<syn::Variant, syn::Token![,]>,
@@ -191,11 +207,10 @@ impl<'a> EnumIr<'a> {
         self.variants
             .iter()
             .flat_map(|variant| variant.fields.iter())
-            .find(|field| {
-                !(matches!(field.strategy, FieldStrategy::StoreAsSelf)
-                    || (field.strategy.is_skip()
-                        && has_recallable_skip_attr(field.source)
-                        && is_phantom_data(field.ty)))
+            .find(|field| match field.strategy {
+                FieldStrategy::StoreAsSelf => false,
+                FieldStrategy::Skip => !is_absolute_phantom_data(field.ty),
+                FieldStrategy::StoreAsMemento => true,
             })
     }
 

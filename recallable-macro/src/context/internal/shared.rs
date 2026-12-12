@@ -12,6 +12,6 @@ pub(crate) use bounds::{
 };
 pub(crate) use codegen::{CodegenItemIr, build_from_value_expr, build_memento_field_tokens};
 pub(crate) use env::CodegenEnv;
-pub(crate) use fields::{FieldIr, FieldMember, FieldStrategy, has_recallable_skip_attr};
+pub(crate) use fields::{FieldIr, FieldMember, FieldStrategy};
 pub(crate) use item::ItemIr;
 pub(crate) use util::crate_path;

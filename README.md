@@ -100,8 +100,9 @@ For `no_std + serde` deployments, prefer a `no_std`-compatible format such as
 For enums, `#[recallable_model]` is intentionally narrower than `#[derive(Recallable)]`:
 
 - assignment-only enums are supported directly
-- enums with `#[recallable(skip)] PhantomData<_>` marker fields are still
-  supported directly
+- mark a field `#[recallable(skip)]` and spell its type as `::core::marker::PhantomData<T>`
+  or `::std::marker::PhantomData<T>` to rebuild the marker when switching variants.
+  The leading `::` is required, including when `PhantomData` is imported
 - enums with nested `#[recallable]` or other `#[recallable(skip)]` fields should
   derive `Recallable` and implement `Recall` or `TryRecall` manually
 
@@ -251,8 +252,8 @@ impl Recall for EngineState {
 - `#[derive(Recallable)]` supports enums under the normal field rules
 - `#[derive(Recall)]` and `#[recallable_model]` support enums only when every
   non-marker variant field is assignment-only
-- Enums with `#[recallable(skip)] PhantomData<_>` marker fields are still
-  supported
+- Automatic enum recall can reconstruct explicitly skipped `::core::marker::PhantomData<T>`
+  and `::std::marker::PhantomData<T>` fields
 - Enums with nested `#[recallable]` or other `#[recallable(skip)]` fields
   should derive `Recallable` and implement `Recall` or `TryRecall` manually
 - Borrowed state fields are rejected unless they are skipped

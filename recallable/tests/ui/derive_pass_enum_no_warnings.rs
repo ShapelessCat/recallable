@@ -1,7 +1,5 @@
 #![deny(warnings)]
 
-use core::marker::PhantomData;
-
 use recallable::{Recall, Recallable};
 
 #[derive(Clone, Debug, PartialEq, recallable::Recallable, recallable::Recall)]
@@ -11,7 +9,7 @@ enum Example<T, const N: usize> {
     Ready {
         value: T,
         #[recallable(skip)]
-        marker: PhantomData<[(); N]>,
+        marker: ::core::marker::PhantomData<[(); N]>,
     },
 }
 

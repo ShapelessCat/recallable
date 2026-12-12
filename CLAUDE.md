@@ -93,7 +93,7 @@ Each codegen module dispatches on `ItemIr` to struct/enum submodules:
 - `#[derive(Recallable)]` works on all enums — generates an enum-shaped memento with matching variants
 - `#[derive(Recall)]` and `#[recallable_model]` require "assignment-only" enums: every non-marker
   variant field must be `StoreAsSelf` (no `#[recallable]` fields, no skipped fields other than
-  explicitly skipped `PhantomData`)
+  explicitly skipped `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>`)
 - Complex enums (with `#[recallable]` fields) can derive `Recallable` alone and implement
   `Recall`/`TryRecall` manually
 - Generated `Recall` for enums does whole-variant assignment (`*self = ...`)

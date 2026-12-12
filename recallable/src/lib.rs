@@ -40,9 +40,8 @@ extern crate self as recallable;
 /// generated memento in the common path.
 /// Complex enums with nested `#[recallable]` fields or non-marker
 /// `#[recallable(skip)]` fields should derive [`Recallable`] and implement
-/// [`Recall`] or [`TryRecall`] manually. Skipped `PhantomData<_>` marker fields
-/// remain supported on assignment-only enums when they are explicitly marked
-/// `#[recallable(skip)]`.
+/// [`Recall`] or [`TryRecall`] manually. For automatic enum recall, spell a skipped marker as
+/// `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>`, including the leading `::`.
 ///
 /// Lifetime parameters are supported only when the generated memento can stay owned:
 /// non-skipped fields may not borrow one of the item's lifetimes. Skipped borrowed
@@ -197,7 +196,8 @@ pub use recallable_macro::Recallable;
 /// For `#[recallable]` fields, replace/merge behavior comes from the field type's own
 /// [`Recall`] implementation.
 /// Enums are supported only when every non-marker variant field is
-/// assignment-only. `PhantomData<_>` marker fields are allowed when explicitly
+/// assignment-only. Fields of type `::core::marker::PhantomData<T>` or
+/// `::std::marker::PhantomData<T>` are allowed when explicitly
 /// marked `#[recallable(skip)]`.
 /// Enums with nested `#[recallable]` fields or other skipped fields should
 /// derive [`Recallable`] and implement [`Recall`] or [`TryRecall`] manually.

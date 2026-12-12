@@ -61,15 +61,6 @@ impl<'ast> Visit<'ast> for LifetimeUsageChecker<'_> {
 }
 
 #[must_use]
-pub(crate) fn is_phantom_data(ty: &Type) -> bool {
-    matches!(
-        ty,
-        Type::Path(p)
-        if p.path.segments.last().is_some_and(|seg| seg.ident == "PhantomData")
-    )
-}
-
-#[must_use]
 pub(crate) fn field_uses_item_lifetime(ty: &Type, item_lifetimes: &HashSet<&Ident>) -> bool {
     let mut checker = LifetimeUsageChecker {
         item_lifetimes,
@@ -83,23 +74,7 @@ pub(crate) fn field_uses_item_lifetime(ty: &Type, item_lifetimes: &HashSet<&Iden
 mod tests {
     use syn::parse_quote;
 
-    use super::{collect_item_lifetimes, is_phantom_data, validate_no_borrowed_fields};
-
-    #[test]
-    fn phantom_data_detection_accepts_common_path_variants() {
-        assert!(is_phantom_data(&parse_quote!(PhantomData<u8>)));
-        assert!(is_phantom_data(&parse_quote!(marker::PhantomData<u8>)));
-        assert!(is_phantom_data(&parse_quote!(
-            core::marker::PhantomData<u8>
-        )));
-        assert!(is_phantom_data(&parse_quote!(
-            ::core::marker::PhantomData<u8>
-        )));
-        assert!(is_phantom_data(&parse_quote!(std::marker::PhantomData<u8>)));
-        assert!(is_phantom_data(&parse_quote!(
-            ::std::marker::PhantomData<u8>
-        )));
-    }
+    use super::{collect_item_lifetimes, validate_no_borrowed_fields};
 
     #[test]
     fn borrowed_field_validation_rejects_non_skipped_borrows() {

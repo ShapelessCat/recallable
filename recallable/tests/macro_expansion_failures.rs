@@ -7,6 +7,8 @@ fn derive_macro_reports_expected_failures() {
     tests.compile_fail("tests/ui/derive_fail_non_struct.rs");
     tests.compile_fail("tests/ui/derive_fail_enum_recall_nested.rs");
     tests.compile_fail("tests/ui/derive_fail_enum_recall_skip.rs");
+    tests.compile_fail("tests/ui/derive_fail_enum_recall_skip_phantom.rs");
+    tests.compile_fail("tests/ui/derive_fail_enum_recall_skip_custom_type.rs");
     tests.compile_fail("tests/ui/derive_fail_enum_borrowed_fields.rs");
     tests.compile_fail("tests/ui/derive_fail_recallable_field_not_path.rs");
     tests.compile_fail("tests/ui/derive_fail_recallable_unknown_parameter.rs");

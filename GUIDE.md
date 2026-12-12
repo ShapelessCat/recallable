@@ -258,8 +258,10 @@ With the default `serde` feature enabled, it also injects:
 Enum support is intentionally split:
 
 - assignment-only enums can use `#[recallable_model]` directly
-- enums with `#[recallable(skip)] PhantomData<_>` marker fields can also use it
-  directly
+- to rebuild a skipped marker when switching variants, write its field as
+  `#[recallable(skip)] marker: ::core::marker::PhantomData<T>` or use
+  `::std::marker::PhantomData<T>`. The macro matches the path as written, including
+  the leading `::`. Imports and type aliases do not qualify for this exception
 - enums with nested `#[recallable]` or other `#[recallable(skip)]` fields
   should derive `Recallable` and implement `Recall` or `TryRecall` manually
 
@@ -390,7 +392,7 @@ Direct derives are also the split point for complex enums:
 
 - `#[derive(Recallable)]` supports enum-shaped mementos under the normal field rules
 - `#[derive(Recall)]` works only for assignment-only enums, plus
-  explicitly skipped `PhantomData<_>` marker fields
+  explicitly skipped `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>` fields
 - enums with nested `#[recallable]` or other skipped variant fields should derive
   `Recallable` and implement `Recall` or `TryRecall` manually
 
@@ -691,7 +693,7 @@ The derive macros support more than just simple named structs.
 - unit structs
 - enums for `Recallable`
 - enums for `Recall` and `recallable_model` only when every variant field is
-  assignment-only, plus explicitly skipped `PhantomData<_>` markers
+  assignment-only, plus explicitly skipped markers written with either supported absolute path
 - complex enums should derive `Recallable` only and supply manual `Recall` or
   `TryRecall`
 
@@ -783,7 +785,7 @@ Behavior:
 
 - struct fields are handled as before
 - enum derives are supported only for assignment-only variants, plus
-  explicitly skipped `PhantomData<_>` marker fields
+  explicitly skipped `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>` fields
 - enums with nested `#[recallable]` or other skipped fields should derive
   `Recallable` and implement `Recall` or `TryRecall` manually
 
