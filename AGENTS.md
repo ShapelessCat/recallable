@@ -110,7 +110,9 @@ Each codegen module dispatches on `ItemIr` to struct/enum submodules:
 - Lifetime parameters allowed, but non-skipped fields that reference item
   lifetimes are rejected at compile time (`validate_no_borrowed_fields`)
 - `#[recallable]` accepts bare type params and arbitrary path types; the macro cannot resolve types,
-  so it uses heuristic path matching (e.g. `is_phantom_data` matches any path ending in `PhantomData`)
+  so it matches paths syntactically (e.g. `is_generic_type_param` checks single-segment paths;
+  enum auto-recall recognizes a skipped marker only when it is spelled exactly
+  `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>`, via `is_absolute_phantom_data`)
 - Const generics are supported and tracked through the dependency-closure system
 
 ## Testing
