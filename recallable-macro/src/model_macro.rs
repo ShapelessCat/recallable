@@ -248,15 +248,10 @@ fn meta_has_serde_skip(meta: &Meta) -> syn::Result<bool> {
         return Ok(false);
     };
 
-    let mut saw_skip = false;
-    list.parse_nested_meta(|nested| {
-        if nested.path.is_ident("skip") {
-            saw_skip = true;
-        }
-        Ok(())
-    })?;
-
-    Ok(saw_skip)
+    let options = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    Ok(options
+        .iter()
+        .any(|option| matches!(option, Meta::Path(path) if path.is_ident("skip"))))
 }
 
 /// Returns an error if any existing `#[derive(...)]` attribute on the struct
@@ -545,7 +540,7 @@ mod tests {
             quote!(),
             quote! {
                 struct Example {
-                    #[cfg_attr(feature = "std", recallable, serde(skip))]
+                    #[cfg_attr(feature = "std", recallable, serde(rename(serialize = "wire"), skip))]
                     value: u32,
                 }
             },
