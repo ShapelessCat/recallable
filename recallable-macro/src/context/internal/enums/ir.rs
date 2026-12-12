@@ -214,10 +214,6 @@ impl<'a> EnumIr<'a> {
             })
     }
 
-    pub(crate) fn supports_derived_recall(&self) -> bool {
-        self.manual_only_field().is_none()
-    }
-
     pub(crate) fn ensure_recall_derive_allowed(&self) -> syn::Result<()> {
         if let Some(field) = self.manual_only_field() {
             return Err(syn::Error::new_spanned(
