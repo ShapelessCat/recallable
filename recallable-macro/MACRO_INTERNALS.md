@@ -278,7 +278,8 @@ but processes variants:
 **Enum restrictions:**
 
 - `ensure_recall_derive_allowed()` — Rejects enums with `#[recallable]` fields or
-  skipped fields other than explicitly skipped `PhantomData`. These "complex"
+  skipped fields outside the two recognized absolute paths
+  (`::core::marker::PhantomData<T>` and `::std::marker::PhantomData<T>`). These "complex"
   enums must implement `Recall` or `TryRecall` manually.
 - `ensure_model_derive_allowed()` — Same restriction for `#[recallable_model]`.
 - `supports_derived_recall()` — Returns whether the restore helper should be generated.
@@ -554,7 +555,7 @@ recallable-macro/src/
         │   ├── item.rs             # ItemIr enum, item-level attr parsing
         │   ├── fields.rs           # FieldIr, FieldStrategy, field classification
         │   ├── generics.rs         # generic retention algorithm, dependency collector
-        │   ├── lifetime.rs         # borrowed-field rejection, PhantomData detection
+        │   ├── lifetime.rs         # borrowed-field rejection
         │   ├── bounds.rs           # MementoTraitSpec, bound collection
         │   ├── codegen.rs          # CodegenItemIr trait, shared field/type helpers
         │   ├── env.rs              # CodegenEnv (resolved crate paths)

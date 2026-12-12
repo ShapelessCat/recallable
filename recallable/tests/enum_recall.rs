@@ -14,7 +14,7 @@ enum AssignmentOnlyEnum<T, const N: usize> {
         bytes: [u8; 2],
         version: u8,
         #[recallable(skip)]
-        marker: PhantomData<[(); N]>,
+        marker: ::core::marker::PhantomData<[(); N]>,
     },
 }
 
@@ -25,7 +25,7 @@ enum ExplicitSkippedPhantomEnum<T> {
     Idle,
     Ready {
         #[recallable(skip)]
-        marker: PhantomData<T>,
+        marker: ::std::marker::PhantomData<T>,
         value: u8,
     },
 }

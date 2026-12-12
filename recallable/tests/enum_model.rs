@@ -8,6 +8,7 @@ use recallable::{Recall, Recallable, recallable_model};
 enum ModelEnum {
     Idle,
     Ready { value: u32, label: String },
+    Marker(#[recallable(skip)] ::std::marker::PhantomData<u8>),
 }
 
 #[test]
@@ -23,4 +24,12 @@ fn test_recallable_model_supports_assignment_only_enums() {
     actual.recall(memento);
 
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn model_restores_variant_with_only_a_skipped_marker() {
+    type Snapshot = <ModelEnum as Recallable>::Memento;
+    let mut state = ModelEnum::Idle;
+    state.recall(Snapshot::Marker);
+    assert_eq!(state, ModelEnum::Marker(::std::marker::PhantomData));
 }

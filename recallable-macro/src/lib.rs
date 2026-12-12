@@ -10,8 +10,8 @@
 //!   marked `#[recallable(skip)]`, keeping the source-side serde shape aligned
 //!   with the generated memento in the common path. Complex enums with nested
 //!   `#[recallable]` fields or non-marker skipped fields should derive
-//!   `Recallable` and implement `Recall` or `TryRecall` manually. `PhantomData<_>`
-//!   marker fields remain supported when explicitly marked `#[recallable(skip)]`.
+//!   `Recallable` and implement `Recall` or `TryRecall` manually. Skipped markers
+//!   must be written as `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>` for automatic recall.
 //!
 //! - `#[derive(Recallable)]`: generates an internal companion memento type, exposes
 //!   it as `<Type as Recallable>::Memento`, and emits the `Recallable` impl; with the
@@ -135,7 +135,8 @@ pub fn derive_recallable(input: TokenStream) -> TokenStream {
 /// For `#[recallable]` fields, replace/merge behavior comes from the field type's own
 /// `Recall` implementation.
 /// Enums are supported only when every non-marker variant field is
-/// assignment-only. `PhantomData<_>` marker fields remain supported when
+/// assignment-only. Fields of type `::core::marker::PhantomData<T>` or
+/// `::std::marker::PhantomData<T>` can be reconstructed when
 /// explicitly marked `#[recallable(skip)]`.
 /// For supported enums, the generated implementation restores the target variant
 /// from the memento directly.
