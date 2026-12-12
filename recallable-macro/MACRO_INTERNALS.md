@@ -186,7 +186,9 @@ Key types:
 - `collect_item_lifetimes()` — extracts lifetime param idents from generics.
 - `validate_no_borrowed_fields()` — rejects non-skipped fields that reference
   struct lifetimes. Uses `LifetimeUsageChecker` (a `syn::Visit` walker).
-- `is_phantom_data()` — heuristic path match: any path ending in `PhantomData`.
+  `PhantomData<_>` fields get no special treatment here: a lifetime-bearing
+  marker such as `PhantomData<&'a T>` is accepted only when it is explicitly
+  marked `#[recallable(skip)]`.
 
 #### `bounds.rs` — Trait bound assembly
 
@@ -509,9 +511,12 @@ These are module-level constants, not part of `CodegenEnv`. They gate:
 4. **Opaque mementos.** Generated memento fields are always private. Mementos are
    state tokens, not an inspection surface.
 
-5. **Heuristic type matching.** The macro can't resolve types, so it uses path-based
-   heuristics (e.g., `is_phantom_data` matches any path ending in `PhantomData`,
-   `is_generic_type_param` checks single-segment paths against known type params).
+5. **Syntactic type matching.** The macro can't resolve types, so it matches paths
+   as written (e.g., `is_generic_type_param` checks single-segment paths against
+   known type params, and `is_absolute_phantom_data` accepts only
+   `::core::marker::PhantomData<T>` and `::std::marker::PhantomData<T>` when
+   deciding whether a skipped enum field can be rebuilt). No field is skipped
+   implicitly based on its type name.
 
 6. **Graceful enum restrictions.** Complex enums (with `#[recallable]` fields or
    non-phantom skipped fields) are rejected with a clear error message directing
