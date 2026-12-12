@@ -1,0 +1,5 @@
+error: Serde attributes are not supported by generated mementos yet. Define the memento manually and implement `Recallable` and `Recall` (or `TryRecall`).
+ --> tests/ui/model_fail_unsupported_serde_attr.rs:5:7
+  |
+5 |     #[serde(rename = "wire", skip_serializing_if = "Option::is_none")]
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

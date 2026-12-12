@@ -46,6 +46,24 @@ struct DeriveOnlyStruct {
     sticky: u32,
 }
 
+#[cfg(not(feature = "serde"))]
+#[derive(serde::Serialize, recallable::Recallable, recallable::Recall)]
+struct SerdeAnnotatedWithoutRecallableSerdeFeature {
+    #[serde(rename = "wire_value")]
+    value: u8,
+}
+
+#[cfg(not(feature = "serde"))]
+#[test]
+fn serde_attributes_are_not_checked_without_recallable_serde_feature() {
+    let model = SerdeAnnotatedWithoutRecallableSerdeFeature { value: 7 };
+
+    assert_eq!(
+        serde_json::to_string(&model).unwrap(),
+        r#"{"wire_value":7}"#
+    );
+}
+
 #[recallable_model]
 #[derive(Clone, Debug)]
 struct AllSkipped {
