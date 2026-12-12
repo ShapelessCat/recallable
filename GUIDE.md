@@ -72,6 +72,10 @@ Common examples include:
 - services with connection handles or caches
 - streaming pipelines with runtime-only helpers
 
+In each of these, persisted state is meant to resume the same program version
+after a restart or an interruption. Data that must survive program upgrades
+needs a versioned format that you own; see [Program versions](#program-versions).
+
 ## Why Not Just Deserialize?
 
 Standard `Deserialize` constructs a new value.
@@ -141,6 +145,10 @@ Preferred flow:
 
 This is the default happy path for `#[recallable_model]`, because it keeps the
 source struct's serialized shape aligned with the generated memento shape.
+
+The intended use is resuming the same program after a restart or an
+interruption. The data must be read by the same program version that wrote
+it; see [Program versions](#program-versions).
 
 ### Workflow B: in-memory snapshots
 
@@ -730,17 +738,45 @@ For persisted state, the usual flow is:
 3. apply the memento
 
 This applies to any Serde-compatible format, not just the `serde_json` and
-`postcard` examples in this repository. Compatibility is a property of the
-chosen format and its deserializer behavior, not of Recallable itself.
+`postcard` examples in this repository. Which inputs the generated memento
+accepts depends on the chosen format and its deserializer behavior. Whether
+data stays compatible across program versions is a separate question: it is
+not supported; see [Program versions](#program-versions).
 
 Practical guidance:
 
 - use a human-readable format when you want easier inspection in docs or tests
-- use a binary format when you care about size or `no_std`, but treat
-  fixed-layout codecs as schema-sensitive unless you version them
+- use a binary format when you care about size or `no_std`
 - use `#[recallable_model]` when you want the source struct's serialized shape
   to align automatically with the generated memento
 - use direct derives when you want explicit source-side serde control
+
+### Program versions
+
+Restoring persisted state is supported only when the data is read by the same
+program version that wrote it. That means all of the following are unchanged
+between writing and reading:
+
+- the definition of the source type and of every type stored in its memento,
+  including nested `#[recallable]` field types
+- the versions of `recallable` and `recallable-macro`, because the shape of
+  generated mementos is an implementation detail
+- the codec and its configuration
+
+Restoring data written by a different program version is unsupported and its
+result is unspecified. Depending on the codec and the change, it may fail to
+deserialize, or it may succeed and apply wrong values. For example, with a
+positional binary codec such as `postcard`, replacing a `bool` field with a
+`u8` field reads an old `true` as `1` without any error. Adding an
+`Option<_>` field to a JSON model makes old data deserialize with `None`, and
+recall then overwrites the live value.
+
+If your application might see data written by another version, such as a
+snapshot file left behind by an upgrade, detect it and discard it instead of
+restoring it. One way is to store a build or schema identifier next to the
+data. If the data must survive program upgrades, own the persisted format:
+define and version the memento manually, and implement `Recallable` and
+`Recall` or `TryRecall` yourself.
 
 Important asymmetry:
 
@@ -884,6 +920,9 @@ pub trait TryRecall: Recallable {
 
 ## Current limitations
 
+- Persisted state can be restored only by the same program version that wrote
+  it; there is no schema versioning or migration between memento shapes (see
+  [Program versions](#program-versions))
 - `#[derive(Recallable)]` supports enums under the normal field rules
 - `#[derive(Recall)]` and `#[recallable_model]` support enums only for
   assignment-only variants
