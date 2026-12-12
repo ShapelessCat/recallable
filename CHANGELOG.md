@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Enum support: `#[derive(Recallable)]` works on all enums (including variants with
   `#[recallable]` fields); `#[derive(Recall)]` and `#[recallable_model]` are available for
-  assignment-only enums (no `#[recallable]` fields, no non-`PhantomData` skipped fields)
+  enums with assignment-only fields and explicitly skipped markers written as
+  `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>`
 
 ### Changed
 
