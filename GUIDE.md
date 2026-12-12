@@ -800,9 +800,51 @@ Omits a field from the generated memento and preserves the field during recall.
 
 ### `#[recallable(skip_memento_default_derives)]`
 
-Suppresses the generated `Clone`, `Debug`, and `PartialEq` derives and their
-bounds on the memento type.
+Item-level attribute for structs and enums. It suppresses the generated
+`Clone`, `Debug`, and `PartialEq` derives on the memento type, along with the
+matching bounds on generic parameters and `#[recallable]` field mementos.
 With `serde` enabled, `Deserialize` is still derived.
+
+By default every memento derives `Clone`, `Debug`, and `PartialEq`, so every
+stored field type must implement them. Use this attribute when a stored field
+type does not, and you cannot or do not want to add those impls, for example a
+secret value that must not implement `Debug`, or a third-party type:
+
+```rust
+use recallable::{Recall, Recallable};
+
+/// Deliberately implements none of `Clone`, `Debug`, or `PartialEq`.
+#[derive(serde::Deserialize)]
+struct ApiToken(String);
+
+#[derive(Recallable, Recall)]
+#[recallable(skip_memento_default_derives)]
+struct Credentials {
+    user: String,
+    token: ApiToken,
+}
+
+let mut credentials = Credentials {
+    user: "old".into(),
+    token: ApiToken("old-token".into()),
+};
+let memento: <Credentials as Recallable>::Memento =
+    serde_json::from_str(r#"{"user":"new","token":"new-token"}"#).unwrap();
+credentials.recall(memento);
+assert_eq!(credentials.user, "new");
+assert_eq!(credentials.token.0, "new-token");
+```
+
+Things to keep in mind:
+
+- The memento can no longer be cloned, printed with `{:?}`, or compared with
+  `==`. Tests that assert on mementos directly need another approach, such as
+  applying the memento and checking the source value.
+- The attribute does not propagate. If another type stores this one as a
+  `#[recallable]` field, the outer memento still derives `Clone`, `Debug`, and
+  `PartialEq` by default and fails to compile. Add the attribute to the outer
+  type as well.
+- It has no effect on the source type's own derives.
 
 ### `Recallable`
 
