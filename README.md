@@ -165,6 +165,15 @@ serialization format and serde configuration differ.
 2. Deserialize into `<Type as Recallable>::Memento`.
 3. Apply the memento with `recall` or `try_recall`.
 
+The data must be read by the same program version that wrote it: the same type
+definitions, the same `recallable` and `recallable-macro` versions, and the same
+codec configuration.
+This covers resuming after a restart or an interruption. Restoring data written
+by a different program version is unsupported and its result is unspecified: it
+may fail to deserialize, or it may succeed and apply wrong values. If you might
+encounter data from another version, detect it (for example with a build
+identifier stored next to the data) and discard it instead of restoring it.
+
 Generated mementos are deserialization targets, not the default write-side
 export format. If you want a stable custom wire format or different
 source-side serde behavior, define the memento manually.
@@ -254,6 +263,8 @@ impl Recall for EngineState {
 
 ## Current Limitations
 
+- Persisted state can be restored only by the same program version that wrote it;
+  there is no schema versioning or migration between memento shapes
 - Derive macros support structs and enums
 - `#[derive(Recallable)]` supports enums under the normal field rules
 - `#[derive(Recall)]` and `#[recallable_model]` support enums only when every

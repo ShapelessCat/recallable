@@ -10,11 +10,16 @@
 //! turns on macro-generated serde support, and it remains usable in `no_std` environments when
 //! your serde stack is configured without `std`.
 //!
-//! Persisted-state compatibility depends on the chosen codec or format: serialize the source
-//! value, deserialize into the generated memento, then apply it. Generated mementos are
-//! apply-side/deserialization targets, not the default write-side/export format. Any
-//! Serde-compatible format can be used if it can target the generated memento, and fixed-layout
-//! binary codecs should be treated as schema-sensitive unless you version them explicitly.
+//! For persisted state, serialize the source value, deserialize into the generated memento, then
+//! apply it. Generated mementos are apply-side/deserialization targets, not the default
+//! write-side/export format. Any Serde-compatible format can be used if it can target the
+//! generated memento.
+//!
+//! Persisted state must be restored by the same program version that wrote it: the same type
+//! definitions, the same `recallable` and `recallable-macro` versions, and the same codec
+//! configuration. This covers resuming after a restart or an interruption. Restoring data written by a different program
+//! version is unsupported and its result is unspecified; it may fail to deserialize, or it may
+//! succeed and apply wrong values. The crate provides no schema versioning or migration.
 //!
 //! ## Motivation
 //!
