@@ -117,9 +117,10 @@ pub fn derive_recallable(input: TokenStream) -> TokenStream {
         Err(e) => return e.to_compile_error().into(),
     };
     if context::SERDE_ENABLED
-        && let Err(error) = serde_attributes::validate_generated_memento_attrs(&input) {
-            return error.to_compile_error().into();
-        }
+        && let Err(error) = serde_attributes::validate_generated_memento_attrs(&input)
+    {
+        return error.to_compile_error().into();
+    }
     let env = context::CodegenEnv::resolve();
 
     let memento_struct = context::gen_memento_type(&ir, &env);
