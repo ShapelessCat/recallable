@@ -6,21 +6,6 @@ mod common;
 use common::*;
 
 #[test]
-fn model_preserves_valued_serde_field_attributes() {
-    #[recallable::recallable_model]
-    struct Model {
-        #[serde(rename = "wire_value", skip_serializing_if = "Option::is_none")]
-        value: Option<u8>,
-    }
-
-    assert_eq!(
-        serde_json::to_string(&Model { value: Some(7) }).unwrap(),
-        r#"{"wire_value":7}"#
-    );
-    assert_eq!(serde_json::to_string(&Model { value: None }).unwrap(), "{}");
-}
-
-#[test]
 fn test_scoped_peek() -> anyhow::Result<()> {
     let fake_measurement: FakeMeasurement<i32, fn(&i32) -> i32> = FakeMeasurement {
         v: 42,

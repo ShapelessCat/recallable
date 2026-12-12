@@ -97,6 +97,11 @@ For `no_std + serde` deployments, prefer a `no_std`-compatible format such as
 - `#[derive(serde::Serialize)]` when the default `serde` feature is enabled
 - `#[serde(skip)]` for fields marked `#[recallable(skip)]`
 
+With the `serde` feature enabled, generated mementos do not inherit Serde attributes from the
+source item. `Recallable` rejects Serde attributes on the item, enum variants, or fields, except
+for field-level `#[serde(skip)]` paired with `#[recallable(skip)]`. If a model needs other Serde
+configuration, define its memento manually and implement `Recallable` and `Recall` or `TryRecall`.
+
 For enums, `#[recallable_model]` is intentionally narrower than `#[derive(Recallable)]`:
 
 - assignment-only enums are supported directly
@@ -240,7 +245,8 @@ impl Recall for EngineState {
 
 - `#[recallable_model]` must appear before the attributes it needs to inspect.
 - Direct `#[derive(Recallable, Recall)]` does not modify source serde behavior.
-  If you need `Serialize` or `#[serde(skip)]`, add them yourself.
+  Add `Serialize` yourself when needed. Field-level `#[serde(skip)]` is accepted only when the
+  same field is marked `#[recallable(skip)]`.
 - There is intentionally no `#[derive(TryRecall)]`; fallible recall is where
   application-specific validation belongs.
 - Generated mementos are meant to be named through `<Type as Recallable>::Memento`.
@@ -262,7 +268,10 @@ impl Recall for EngineState {
   therefore also require an explicit skip attribute
 - `#[recallable]` is path-only: it supports type parameters, path types, and
   associated types, but not tuple/reference/slice/function syntax directly
-- Serde attributes are not forwarded to the generated memento
+- With the `serde` feature enabled, Serde attributes other than field-level `#[serde(skip)]`
+  paired with `#[recallable(skip)]` are rejected because they are not forwarded to generated
+  mementos. Define the memento manually and implement `Recallable` and `Recall` or `TryRecall`
+  when custom Serde configuration is needed.
 
 ## Examples
 

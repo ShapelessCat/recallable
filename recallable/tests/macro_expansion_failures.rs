@@ -24,6 +24,8 @@ fn derive_macro_reports_expected_failures() {
     tests.pass("tests/ui/derive_pass_enum_no_warnings.rs");
     #[cfg(feature = "serde")]
     {
+        tests.compile_fail("tests/ui/derive_fail_unsupported_serde_attr.rs");
+        tests.compile_fail("tests/ui/model_fail_unsupported_serde_attr.rs");
         tests.compile_fail("tests/ui/model_fail_duplicate_serialize.rs");
         tests.compile_fail("tests/ui/model_fail_duplicate_serialize_qualified.rs");
         tests.compile_fail("tests/ui/model_fail_duplicate_serialize_fully_qualified.rs");

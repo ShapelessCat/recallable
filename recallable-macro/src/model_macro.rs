@@ -7,7 +7,10 @@ use syn::{
     punctuated::Punctuated,
 };
 
-use crate::context::{self, SERDE_ENABLED, crate_path};
+use crate::{
+    context::{self, SERDE_ENABLED, crate_path},
+    serde_attributes,
+};
 
 const DERIVE: &str = "derive";
 const SERIALIZE: &str = "Serialize";
@@ -29,12 +32,12 @@ fn expand_tokens(attr: TokenStream2, item: TokenStream2) -> syn::Result<TokenStr
     context::analyze_model_input(&derive_input)?;
     if SERDE_ENABLED {
         check_no_serialize_derive(model_item.attrs())?;
+        model_item.add_serde_skip_attrs()?;
+        let derive_input_with_serde_skips = model_item.parse();
+        serde_attributes::validate_generated_memento_attrs(&derive_input_with_serde_skips)?;
     }
 
     model_item.add_derives();
-    if SERDE_ENABLED {
-        model_item.add_serde_skip_attrs()?;
-    }
 
     Ok(model_item.item_tokenstream())
 }
@@ -419,6 +422,28 @@ mod tests {
         .unwrap_err();
 
         assert!(error.to_string().contains("does not accept arguments"));
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn expand_tokens_reject_unsupported_serde_attributes_before_adding_derives() {
+        let error = expand_tokens(
+            quote!(),
+            quote! {
+                struct Example {
+                    #[serde(rename = "wire")]
+                    value: u8,
+                }
+            },
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("Serde attributes"));
+        assert!(
+            error
+                .to_string()
+                .contains("implement `Recallable` and `Recall`")
+        );
     }
 
     #[test]

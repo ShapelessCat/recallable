@@ -12,6 +12,9 @@
 //!   `#[recallable]` fields or non-marker skipped fields should derive
 //!   `Recallable` and implement `Recall` or `TryRecall` manually. Skipped markers
 //!   must be written as `::core::marker::PhantomData<T>` or `::std::marker::PhantomData<T>` for automatic recall.
+//!   With Serde enabled, other Serde attributes are rejected because generated mementos do not
+//!   inherit them. Manually define the memento and implement `Recallable` and `Recall` or
+//!   `TryRecall` when custom Serde configuration is needed.
 //!
 //! - `#[derive(Recallable)]`: generates an internal companion memento type, exposes
 //!   it as `<Type as Recallable>::Memento`, and emits the `Recallable` impl; with the
@@ -32,6 +35,7 @@ use syn::{DeriveInput, parse_macro_input};
 
 mod context;
 mod model_macro;
+mod serde_attributes;
 
 /// Attribute macro that augments a struct or assignment-only enum with
 /// `Recallable`/`Recall` derives.
@@ -41,6 +45,9 @@ mod model_macro;
 ///   `#[derive(serde::Serialize)]`.
 /// - For fields annotated with `#[recallable(skip)]`, it injects `#[serde(skip)]`
 ///   to keep source-side serde aligned with the generated memento shape.
+/// - With the `serde` feature enabled, it rejects other Serde attributes because they are not
+///   forwarded to generated mementos. The field-level `#[serde(skip)]` exception requires
+///   `#[recallable(skip)]` on the same field.
 /// - This attribute itself takes no arguments.
 /// - Complex enums with nested `#[recallable]` fields or non-marker skipped
 ///   fields are rejected so the caller can keep `Recall` or `TryRecall`
@@ -73,6 +80,9 @@ pub fn recallable_model(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// - keeps all generated fields private by omitting field-level visibility modifiers,
 /// - also derives `serde::Deserialize` when the `serde` feature is enabled for the
 ///   macro crate.
+/// - with the `serde` feature enabled, rejects source Serde attributes that are not supported by
+///   the generated memento. Field-level `#[serde(skip)]` is accepted only with
+///   `#[recallable(skip)]` on the same field.
 ///
 /// For `#[recallable]` fields, the generated memento field type is exactly
 /// `<FieldType as Recallable>::Memento`. The macro does not prescribe one canonical container
@@ -106,6 +116,10 @@ pub fn derive_recallable(input: TokenStream) -> TokenStream {
         Ok(ir) => ir,
         Err(e) => return e.to_compile_error().into(),
     };
+    if context::SERDE_ENABLED
+        && let Err(error) = serde_attributes::validate_generated_memento_attrs(&input) {
+            return error.to_compile_error().into();
+        }
     let env = context::CodegenEnv::resolve();
 
     let memento_struct = context::gen_memento_type(&ir, &env);
