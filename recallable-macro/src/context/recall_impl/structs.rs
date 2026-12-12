@@ -16,6 +16,7 @@ pub(crate) fn gen_struct_recall_impl(ir: &StructIr, env: &CodegenEnv) -> TokenSt
     let recall_method = build_recall_method(ir, recall_trait);
 
     quote! {
+        #[automatically_derived]
         impl #impl_generics #recall_trait
             for #struct_type
         #where_clause {
