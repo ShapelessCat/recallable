@@ -167,7 +167,6 @@ pub fn derive_recall(input: TokenStream) -> TokenStream {
 
     let output = quote! {
         const _: () = {
-            #[automatically_derived]
             #recall_impl
         };
     };
