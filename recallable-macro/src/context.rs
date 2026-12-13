@@ -7,7 +7,7 @@
 //! - `gen_memento_type` — companion memento struct or enum definition
 //! - [`gen_recallable_impl`] — `Recallable` trait implementation
 //! - [`gen_recall_impl`] — `Recall` trait implementation
-//! - [`gen_from_impl`] — `From<Item>` for memento (behind `impl_from` feature)
+//! - [`gen_from_impl`] — `From<Item>` for memento (opt-in via `#[recallable(impl_from)]`)
 
 mod from_impl;
 mod internal;
@@ -25,7 +25,6 @@ pub(super) use recall_impl::gen_recall_impl;
 pub(super) use recallable_impl::gen_recallable_impl;
 
 pub(super) const SERDE_ENABLED: bool = cfg!(feature = "serde");
-pub(super) const IMPL_FROM_ENABLED: bool = cfg!(feature = "impl_from");
 
 pub(super) fn analyze_item(input: &DeriveInput) -> syn::Result<ItemIr<'_>> {
     ItemIr::analyze(input)

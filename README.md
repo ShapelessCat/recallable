@@ -123,8 +123,6 @@ case live in the API docs and [GUIDE.md](GUIDE.md).
   `serde::Deserialize`, and `#[recallable_model]` also adds the source-side serde behavior
   described above. This feature remains compatible with `no_std` as long as your serde stack is
   configured for `no_std`.
-- `impl_from`: generates `From<Type>` for `<Type as Recallable>::Memento`
-- `full`: convenience feature for `serde` + `impl_from`
 - `default-features = false`: disables recallable's default serde integration. It is useful for
   non-serde setups, but it is not what makes `no_std` possible.
 
@@ -145,12 +143,6 @@ recallable = { version = "0.2", default-features = false, features = ["serde"] }
 serde = { version = "1", default-features = false, features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["heapless"] }
 heapless = { version = "0.9.2", default-features = false }
-```
-
-```toml
-[dependencies]
-# In-memory snapshots
-recallable = { version = "0.2", features = ["impl_from"] }
 ```
 
 ## Two Common Workflows
@@ -186,16 +178,18 @@ reference points.
 
 ### In-memory snapshots
 
-Enable `impl_from` when you want an owned memento inside the same process for
-checkpoint/rollback, undo stacks, or test fixtures.
+Annotate a type with `#[recallable(impl_from)]` when you want an owned memento inside the same
+process for checkpoint/rollback, undo stacks, or test fixtures. The derive then also generates
+`From<Type>` for the companion memento, for both structs and enums, as long as the generated
+bounds hold.
 
-With `impl_from`, both struct and enum `Recallable` derives can generate
-`From<Type>` for the companion memento, as long as the generated bounds hold.
+The attribute is per type, not a Cargo feature, so it only affects the types that use it.
 
 ```rust
 use recallable::{Recall, Recallable, recallable_model};
 
 #[recallable_model]
+#[recallable(impl_from)]
 #[derive(Clone, Debug, PartialEq)]
 struct Counter {
     value: i32,
@@ -298,7 +292,7 @@ cargo run -p recallable --example basic_model
 cargo run -p recallable --example nested_generic
 cargo run -p recallable --example postcard_roundtrip
 cargo run -p recallable --no-default-features --example manual_no_serde
-cargo run -p recallable --no-default-features --features impl_from --example impl_from_roundtrip
+cargo run -p recallable --no-default-features --example impl_from_roundtrip
 ```
 
 ## More Documentation

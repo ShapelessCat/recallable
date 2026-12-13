@@ -6,12 +6,14 @@ use std::any::TypeId;
 use recallable::Recallable;
 
 #[derive(Clone, Debug, PartialEq, recallable::Recallable)]
+#[recallable(impl_from)]
 struct GenericInner<T> {
     value: T,
 }
 
 #[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq, recallable::Recallable)]
+#[recallable(impl_from)]
 enum NestedEnum<T> {
     Idle,
     Ready {
@@ -22,6 +24,7 @@ enum NestedEnum<T> {
 
 #[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq, recallable::Recallable)]
+#[recallable(impl_from)]
 enum BareGenericEnum<T> {
     Ready {
         #[recallable]
@@ -31,6 +34,7 @@ enum BareGenericEnum<T> {
 
 #[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq, recallable::Recallable, recallable::Recall)]
+#[recallable(impl_from)]
 enum UnitVariantEnum {
     Idle,
     Value(u8),
@@ -109,14 +113,12 @@ fn test_enum_memento_prunes_skipped_generic_params() {
     assert_eq!(TypeId::of::<Left>(), TypeId::of::<Right>());
 }
 
-#[cfg(feature = "impl_from")]
 #[test]
 fn test_enum_from_impl_is_generated_for_recallable_only_enums() {
     let _: fn(NestedEnum<u32>) -> <NestedEnum<u32> as Recallable>::Memento =
         ::core::convert::From::from;
 }
 
-#[cfg(feature = "impl_from")]
 #[test]
 fn test_enum_from_impl_supports_bare_generic_recallable_fields() {
     let original = BareGenericEnum::Ready {
@@ -126,7 +128,6 @@ fn test_enum_from_impl_supports_bare_generic_recallable_fields() {
     let _: <BareGenericEnum<GenericInner<u32>> as Recallable>::Memento = original.into();
 }
 
-#[cfg(feature = "impl_from")]
 #[test]
 fn test_enum_from_impl_preserves_unit_variants() {
     let original = UnitVariantEnum::Idle;

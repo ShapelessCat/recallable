@@ -13,7 +13,7 @@ use crate::context::internal::shared::fields::{FieldIr, collect_field_irs};
 use crate::context::internal::shared::generics::{
     GenericParamLookup, GenericParamPlan, collect_marker_param_indices, plan_memento_generics,
 };
-use crate::context::internal::shared::item::has_skip_memento_default_derives;
+use crate::context::internal::shared::item::{ItemOptions, parse_item_options};
 use crate::context::internal::shared::lifetime::{
     collect_item_lifetimes, validate_no_borrowed_fields,
 };
@@ -47,7 +47,7 @@ pub(crate) struct StructIr<'a> {
     generic_params: Vec<GenericParamPlan<'a>>,
     memento_where_clause: Option<WhereClause>,
     marker_param_indices: Vec<usize>,
-    skip_memento_default_derives: bool,
+    options: ItemOptions,
 }
 
 impl<'a> StructIr<'a> {
@@ -71,7 +71,7 @@ impl<'a> StructIr<'a> {
             plan_memento_generics(&input.generics, usage, &generic_lookup);
         let marker_param_indices =
             collect_marker_param_indices(&field_irs, &generic_params, &generic_lookup);
-        let skip_memento_default_derives = has_skip_memento_default_derives(input)?;
+        let options = parse_item_options(input)?;
 
         Ok(Self {
             name: &input.ident,
@@ -84,7 +84,7 @@ impl<'a> StructIr<'a> {
             generic_params,
             memento_where_clause,
             marker_param_indices,
-            skip_memento_default_derives,
+            options,
         })
     }
 
@@ -118,7 +118,12 @@ impl<'a> StructIr<'a> {
 
     #[must_use]
     pub(crate) const fn memento_trait_spec(&self) -> MementoTraitSpec {
-        MementoTraitSpec::new(SERDE_ENABLED, self.skip_memento_default_derives)
+        MementoTraitSpec::new(SERDE_ENABLED, self.options.skip_memento_default_derives)
+    }
+
+    #[must_use]
+    pub(crate) const fn impl_from(&self) -> bool {
+        self.options.impl_from
     }
 
     pub(crate) const fn memento_where_clause(&self) -> Option<&WhereClause> {

@@ -125,9 +125,9 @@ pub use recallable_macro::recallable_model;
 /// only occasional same-file testing or debugging use.
 /// For container-like field types, this is whatever memento shape that field type chose; the macro
 /// does not special-case merge semantics.
-/// When the `impl_from` feature is enabled, `#[derive(Recallable)]` also generates
-/// `From<Type>` for the memento type, which is useful for in-memory snapshot flows and requires
-/// `<FieldType as Recallable>::Memento: From<FieldType>` for each `#[recallable]` field.
+/// With the item-level `#[recallable(impl_from)]` attribute, `#[derive(Recallable)]` also
+/// generates `From<Type>` for the memento type, which is useful for in-memory snapshot flows and
+/// requires `<FieldType as Recallable>::Memento: From<FieldType>` for each `#[recallable]` field.
 ///
 /// When a skipped field would otherwise remove the last field-level mention of a
 /// retained generic parameter, the derive keeps that generic alive with an
@@ -267,8 +267,9 @@ pub use recallable_macro::Recall;
 /// // detail of the derive.
 /// //
 /// // When deriving `Recallable`, a `From<Accumulator>` implementation is generated if the
-/// // `impl_from` feature is enabled. For derived implementations, mark non-state fields with
-/// // `#[recallable(skip)]` (and add `#[serde(skip)]` as needed when using serde).
+/// // item is annotated with `#[recallable(impl_from)]`. For derived implementations, mark
+/// // non-state fields with `#[recallable(skip)]` (and add `#[serde(skip)]` as needed when
+/// // using serde).
 /// // For `#[recallable]` fields, the derived `From` impl also requires
 /// // `<FieldType as Recallable>::Memento: From<FieldType>`.
 ///

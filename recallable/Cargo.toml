@@ -22,9 +22,7 @@ recallable-macro = { version = "0.2.0", path = "../recallable-macro" }
 
 [features]
 default = ["serde"]
-full = ["serde", "impl_from"]
 serde = ["recallable-macro/serde"]
-impl_from = ["recallable-macro/impl_from"]
 
 [dev-dependencies]
 anyhow = "1.0.105"
@@ -52,7 +50,6 @@ required-features = ["serde"]
 
 [[test]]
 name = "impl_from"
-required-features = ["impl_from"]
 
 [[example]]
 name = "basic_model"
@@ -71,4 +68,3 @@ name = "manual_no_serde"
 
 [[example]]
 name = "impl_from_roundtrip"
-required-features = ["impl_from"]

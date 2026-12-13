@@ -67,7 +67,6 @@ struct ReplacingOptionOuter {
     inner: ReplacingOption<Counter>,
 }
 
-#[cfg(not(feature = "impl_from"))]
 #[derive(Clone, Debug, PartialEq, recallable::Recallable, recallable::Recall)]
 struct SelectiveOptionOuter {
     #[recallable]
@@ -120,7 +119,6 @@ fn derived_outers_accept_multiple_container_memento_shapes() {
 
     let _: fn(&mut ReplacingOptionOuter, <ReplacingOptionOuter as Recallable>::Memento) =
         <ReplacingOptionOuter as Recall>::recall;
-    #[cfg(not(feature = "impl_from"))]
     let _: fn(&mut SelectiveOptionOuter, <SelectiveOptionOuter as Recallable>::Memento) =
         <SelectiveOptionOuter as Recall>::recall;
     let _: fn(&mut ZippedVecOuter, <ZippedVecOuter as Recallable>::Memento) =

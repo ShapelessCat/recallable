@@ -159,8 +159,8 @@ Use this when you want an owned memento value within the same process:
 - test fixtures
 - state handoff between components
 
-Enable the `impl_from` feature to derive `From<Type>` for the generated
-memento type.
+Annotate the type with `#[recallable(impl_from)]` to derive `From<Type>` for
+the generated memento type.
 
 ## Installation and Features
 
@@ -179,8 +179,6 @@ Feature flags:
   derive `serde::Deserialize`, and `#[recallable_model]` also injects
   source-side serde behavior. This feature remains compatible with `no_std` as
   long as your serde stack is configured for `no_std`.
-- `impl_from`: generates `From<Type>` for the generated memento
-- `full`: convenience feature for `serde` + `impl_from`
 - `default-features = false`: disables recallable's default serde integration.
   It is useful for non-serde setups, but it is not what makes `no_std`
   possible.
@@ -771,25 +769,23 @@ rejected on the derive path.
 
 ## In-memory snapshots with `impl_from`
 
-Enable `impl_from` when you want a derived `From<Type>` implementation for
-the generated memento.
-
-```toml
-[dependencies]
-recallable = { version = "0.2.0", features = ["impl_from"] }
-```
+Annotate a type with `#[recallable(impl_from)]` when you want a derived
+`From<Type>` implementation for its generated memento. The attribute works with
+both `#[derive(Recallable)]` and `#[recallable_model]`, on structs and enums.
 
 ```rust
 use core::marker::PhantomData;
 use recallable::{Recall, Recallable, recallable_model};
 
 #[recallable_model]
+#[recallable(impl_from)]
 #[derive(Clone, Debug, PartialEq)]
 struct InnerState {
     value: i32,
 }
 
 #[recallable_model]
+#[recallable(impl_from)]
 #[derive(Clone, Debug, PartialEq)]
 struct DerivedEnvelope<T, K> {
     #[recallable]
@@ -826,11 +822,16 @@ For `#[recallable]` fields, this also requires:
 <FieldType as Recallable>::Memento: From<FieldType>
 ```
 
-That extra export-side bound is why `impl_from` is not enabled implicitly for
-all workflows.
+When `FieldType` is a concrete type, such as a hand-written `Recallable` type
+whose memento has no `From` impl, this bound is checked directly and the derive
+fails to compile. That is why `From` generation is opt-in per type: types
+without `#[recallable(impl_from)]` never get the bound. Because the attribute
+is not a Cargo feature, enabling it on one type never affects other types or
+other crates in the build.
 
-With `impl_from`, both struct and enum `Recallable` derives can generate
-`From<Type>` for the companion memento, as long as the generated bounds hold.
+For a bare generic field such as `inner: T`, the bound becomes a condition on
+the generated `impl`, so `From` is available exactly for the `T` that satisfy
+it.
 
 ## Manual trait implementations
 
@@ -1000,7 +1001,7 @@ Generates:
 
 - the companion memento type
 - the `Recallable` implementation
-- `From<Type>` for the memento when `impl_from` is enabled
+- `From<Type>` for the memento when the item has `#[recallable(impl_from)]`
 - enum-shaped mementos for enums, even when `Recall` must stay manual
 
 ### `#[derive(Recall)]`
@@ -1072,6 +1073,22 @@ Things to keep in mind:
   type as well.
 - It has no effect on the source type's own derives.
 
+### `#[recallable(impl_from)]`
+
+Item-level attribute for structs and enums. It makes `#[derive(Recallable)]`
+(and therefore `#[recallable_model]`) also generate `From<Type>` for the
+memento type. Each `#[recallable]` field additionally requires
+`<FieldType as Recallable>::Memento: From<FieldType>`. For a derived field
+type, that means the field type needs `#[recallable(impl_from)]` too.
+
+Write it after `#[derive(Recallable)]` or after `#[recallable_model]`, like
+other `#[recallable(...)]` helpers. Placed before them, it fails to compile.
+It is rejected on enum variants.
+
+It can be combined with other item-level options, either in one attribute,
+`#[recallable(skip_memento_default_derives, impl_from)]`, or in separate
+attributes. See [In-memory snapshots with `impl_from`](#in-memory-snapshots-with-impl_from).
+
 ### `Recallable`
 
 ```rust
@@ -1134,7 +1151,7 @@ cargo run -p recallable --example basic_model
 cargo run -p recallable --example nested_generic
 cargo run -p recallable --example postcard_roundtrip
 cargo run -p recallable --no-default-features --example manual_no_serde
-cargo run -p recallable --no-default-features --features impl_from --example impl_from_roundtrip
+cargo run -p recallable --no-default-features --example impl_from_roundtrip
 ```
 
 Useful repository files:

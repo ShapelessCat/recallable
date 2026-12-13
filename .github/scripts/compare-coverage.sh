@@ -51,7 +51,11 @@ fi
 cargo llvm-cov clean --workspace
 cargo llvm-cov --workspace --no-default-features --tests --no-report
 cargo llvm-cov --workspace --tests --no-report
-cargo llvm-cov --workspace --features impl_from --tests --no-report
+# Base commits from before `impl_from` became an item-level attribute still gate those
+# tests behind a Cargo feature; include them so the base numbers stay comparable.
+if grep -q '^impl_from' recallable/Cargo.toml; then
+  cargo llvm-cov --workspace --features impl_from --tests --no-report
+fi
 cargo llvm-cov --workspace --all-features --tests --no-report
 mkdir -p target/llvm-cov
 cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/base-summary.json
