@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `impl_from` codegen for enums and structs with unit variants
 
+- `#[recallable_model]` combined with an item-level `#[recallable(...)]` attribute, such as
+  `#[recallable(skip_memento_default_derives)]`, no longer fails with "derive helper attribute is
+  used before it is introduced"; item-level `#[recallable(...)]` attributes are now moved after
+  the injected derive
+
 - `#[recallable_model]` now mirrors `#[cfg_attr(..., recallable(skip))]` as
   `#[cfg_attr(..., serde(skip))]` and rejects conflicting `recallable` +
   `serde(skip)` combinations under the same `cfg_attr`
