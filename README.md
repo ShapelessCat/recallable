@@ -53,7 +53,7 @@ With the default `serde` feature, the easiest path is `#[recallable_model]`.
 
 ```toml
 [dependencies]
-recallable = "0.2"
+recallable = "0.3"
 serde_json = "1"
 ```
 
@@ -131,7 +131,7 @@ Example dependency sets:
 ```toml
 [dependencies]
 # Readable std example
-recallable = "0.2"
+recallable = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ```
@@ -139,7 +139,7 @@ serde_json = "1"
 ```toml
 [dependencies]
 # no_std + serde example
-recallable = { version = "0.2", default-features = false, features = ["serde"] }
+recallable = { version = "0.3", default-features = false, features = ["serde"] }
 serde = { version = "1", default-features = false, features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["heapless"] }
 heapless = { version = "0.9.2", default-features = false }
@@ -216,7 +216,7 @@ default:
 
 ```toml
 [dependencies]
-recallable = { version = "0.2", default-features = false }
+recallable = { version = "0.3", default-features = false }
 ```
 
 Define the memento type and recall behavior manually:

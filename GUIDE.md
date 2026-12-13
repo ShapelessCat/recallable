@@ -168,7 +168,7 @@ Base dependency:
 
 ```toml
 [dependencies]
-recallable = "0.2.0"
+recallable = "0.3.0"
 ```
 
 MSRV is Rust 1.88 with edition 2024.
@@ -188,7 +188,7 @@ Example dependency sets:
 ```toml
 [dependencies]
 # Readable std example
-recallable = "0.2.0"
+recallable = "0.3.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ```
@@ -196,7 +196,7 @@ serde_json = "1"
 ```toml
 [dependencies]
 # no_std + serde example
-recallable = { version = "0.2.0", default-features = false, features = ["serde"] }
+recallable = { version = "0.3.0", default-features = false, features = ["serde"] }
 serde = { version = "1", default-features = false, features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["heapless"] }
 heapless = { version = "0.9.2", default-features = false }
@@ -845,7 +845,7 @@ serde support by default:
 
 ```toml
 [dependencies]
-recallable = { version = "0.2.0", default-features = false }
+recallable = { version = "0.3.0", default-features = false }
 ```
 
 Then define the memento and recall behavior manually:
