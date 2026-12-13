@@ -16,10 +16,9 @@ MSRV: Rust 1.88 (edition 2024). `no_std` compatible.
 cargo build                                           # Build all crates
 cargo test --package recallable                       # Tests with default features (serde)
 cargo test --package recallable --no-default-features # Tests without serde
-cargo test --package recallable --features impl_from  # Tests with impl_from feature
 cargo fmt -- --check                                  # Format check
 cargo clippy --workspace --all-targets --all-features # Lint
-make test                                             # Full feature matrix (all four combos)
+make test                                             # Full feature matrix (default, no-default, all-features)
 make coverage                                         # Merged llvm-cov HTML + JSON reports
 ```
 
@@ -37,14 +36,14 @@ CI runs the test matrix on stable and validates the MSRV on Rust 1.88.0. Coverag
 
 - `lib.rs` — three entry points: `#[recallable_model]`, `#[derive(Recallable)]`, `#[derive(Recall)]`
 - `model_macro.rs` — `#[recallable_model]` expansion: injects derives, detects duplicate `Serialize`, adds `#[serde(skip)]`
-- `context.rs` — codegen facade: `analyze_item`/`analyze_recall_input`/`analyze_model_input`, feature-flag constants (`SERDE_ENABLED`, `IMPL_FROM_ENABLED`)
+- `context.rs` — codegen facade: `analyze_item`/`analyze_recall_input`/`analyze_model_input`, feature-flag constant `SERDE_ENABLED`
 
 #### Semantic analysis (`context/internal/`)
 
 Split by item kind with shared infrastructure:
 
 - `shared/` — cross-cutting types and helpers
-  - `item.rs` — `ItemIr` enum (`Struct(StructIr)` | `Enum(EnumIr)`), the top-level IR dispatched by `context.rs`
+  - `item.rs` — `ItemIr` enum (`Struct(StructIr)` | `Enum(EnumIr)`), the top-level IR dispatched by `context.rs`; `ItemOptions` / `parse_item_options` for item-level `#[recallable(...)]` options
   - `env.rs` — `CodegenEnv` (crate paths only)
   - `fields.rs` — `FieldIr`, `FieldMember`, `FieldStrategy` (`Skip`/`StoreAsSelf`/`StoreAsMemento`), field analysis
   - `bounds.rs` — `MementoTraitSpec`, shared memento bound collection
@@ -62,7 +61,7 @@ Each codegen module dispatches on `ItemIr` to struct/enum submodules:
 - `memento/` (`structs.rs`, `enums.rs`) — companion memento type definition
 - `recallable_impl/` — `Recallable` trait impl
 - `recall_impl/` — `Recall` trait impl
-- `from_impl/` — `From<Item>` for memento (behind `impl_from` feature)
+- `from_impl/` — `From<Item>` for memento (opt-in per item via `#[recallable(impl_from)]`)
 
 ### Code generation patterns
 
@@ -78,6 +77,10 @@ Each codegen module dispatches on `ItemIr` to struct/enum submodules:
 - `#[recallable(skip)]` fields excluded from memento; with serde feature, also get `#[serde(skip)]`
 - `#[recallable(skip_memento_default_derives)]` suppresses default `Clone`/`Debug`/`PartialEq` derives and
   their trait bounds on the generated memento; `Deserialize` is still added when serde is enabled
+- `#[recallable(impl_from)]` (item-level) generates `From<Item>` for the memento; it replaced the
+  former `impl_from` Cargo feature, which was not additive under feature unification
+- `#[recallable_model]` inserts its derive as the item's first attribute so item-level
+  `#[recallable(...)]` helpers follow the derive that introduces them
 - Conflicting `#[recallable]` + `#[recallable(skip)]` on the same field is a compile error
 - Memento visibility matches the source struct (e.g. `pub(crate) struct` → `pub(crate) struct Memento`)
 - Memento fields are always private (no visibility modifiers emitted) — mementos are opaque state tokens, not a field-inspection surface
@@ -101,8 +104,7 @@ Each codegen module dispatches on `ItemIr` to struct/enum submodules:
 ### Cargo features
 
 - `default = ["serde"]` — auto-derives `Deserialize` on memento types
-- `impl_from` — generates `From<Struct>` for memento types
-- `full = ["serde", "impl_from"]`
+- `serde` is the only feature; `From` generation is the item-level `#[recallable(impl_from)]`
 
 ### Constraints
 

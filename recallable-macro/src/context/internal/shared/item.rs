@@ -10,12 +10,24 @@ pub(crate) enum ItemIr<'a> {
     Enum(EnumIr<'a>),
 }
 
-pub(crate) fn has_skip_memento_default_derives(input: &DeriveInput) -> syn::Result<bool> {
-    let mut skip_memento_default_derives = false;
+/// Item-level options parsed from `#[recallable(...)]` on the struct or enum.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ItemOptions {
+    /// `#[recallable(skip_memento_default_derives)]`
+    pub(crate) skip_memento_default_derives: bool,
+    /// `#[recallable(impl_from)]`
+    pub(crate) impl_from: bool,
+}
+
+pub(crate) fn parse_item_options(input: &DeriveInput) -> syn::Result<ItemOptions> {
+    let mut options = ItemOptions::default();
     for attr in input.attrs.iter().filter(|a| is_recallable_attr(a)) {
         attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("skip_memento_default_derives") {
-                skip_memento_default_derives = true;
+                options.skip_memento_default_derives = true;
+                Ok(())
+            } else if meta.path.is_ident("impl_from") {
+                options.impl_from = true;
                 Ok(())
             } else if meta.path.is_ident("skip") {
                 Err(meta.error("`skip` is a field-level attribute, not an item-level attribute"))
@@ -24,7 +36,7 @@ pub(crate) fn has_skip_memento_default_derives(input: &DeriveInput) -> syn::Resu
             }
         })?;
     }
-    Ok(skip_memento_default_derives)
+    Ok(options)
 }
 
 impl<'a> ItemIr<'a> {
@@ -38,13 +50,21 @@ impl<'a> ItemIr<'a> {
             )),
         }
     }
+
+    /// Whether `#[recallable(impl_from)]` asks for a `From<Item>` impl on the memento.
+    pub(crate) const fn impl_from(&self) -> bool {
+        match self {
+            Self::Struct(ir) => ir.impl_from(),
+            Self::Enum(ir) => ir.impl_from(),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use syn::parse_quote;
 
-    use super::has_skip_memento_default_derives;
+    use super::{ItemOptions, parse_item_options};
 
     #[test]
     fn item_level_unknown_recallable_parameter_is_rejected() {
@@ -55,7 +75,7 @@ mod tests {
             }
         };
 
-        let error = has_skip_memento_default_derives(&input).unwrap_err();
+        let error = parse_item_options(&input).unwrap_err();
 
         assert_eq!(error.to_string(), "unrecognized `recallable` parameter");
     }
@@ -69,11 +89,56 @@ mod tests {
             }
         };
 
-        let error = has_skip_memento_default_derives(&input).unwrap_err();
+        let error = parse_item_options(&input).unwrap_err();
 
         assert_eq!(
             error.to_string(),
             "`skip` is a field-level attribute, not an item-level attribute"
         );
+    }
+
+    #[test]
+    fn item_options_default_to_off() {
+        let input: syn::DeriveInput = parse_quote! {
+            struct Example {
+                value: u32,
+            }
+        };
+
+        assert_eq!(parse_item_options(&input).unwrap(), ItemOptions::default());
+    }
+
+    #[test]
+    fn item_options_parse_impl_from_with_other_options() {
+        let input: syn::DeriveInput = parse_quote! {
+            #[recallable(skip_memento_default_derives, impl_from)]
+            struct Example {
+                value: u32,
+            }
+        };
+
+        assert_eq!(
+            parse_item_options(&input).unwrap(),
+            ItemOptions {
+                skip_memento_default_derives: true,
+                impl_from: true,
+            }
+        );
+    }
+
+    #[test]
+    fn item_options_parse_impl_from_across_attributes() {
+        let input: syn::DeriveInput = parse_quote! {
+            #[recallable(impl_from)]
+            #[recallable(skip_memento_default_derives)]
+            enum Example {
+                Value(u32),
+            }
+        };
+
+        let options = parse_item_options(&input).unwrap();
+
+        assert!(options.impl_from);
+        assert!(options.skip_memento_default_derives);
     }
 }

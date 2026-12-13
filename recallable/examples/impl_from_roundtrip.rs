@@ -3,12 +3,14 @@ use core::marker::PhantomData;
 use recallable::{Recall, Recallable, recallable_model};
 
 #[recallable_model]
+#[recallable(impl_from)]
 #[derive(Clone, Debug, PartialEq)]
 struct InnerState {
     value: i32,
 }
 
 #[recallable_model]
+#[recallable(impl_from)]
 #[derive(Clone, Debug, PartialEq)]
 struct DerivedEnvelope<T> {
     #[recallable]

@@ -80,9 +80,19 @@ to lints that the code is machine-generated.
 1. Validates it receives no arguments.
 2. Parses the item as a struct or enum via `ModelItem`.
 3. Runs `context::analyze_model_input()` to reject unsupported enum shapes.
-4. Checks for duplicate `Serialize` derives (serde feature only).
-5. Injects `#[derive(Recallable, Recall)]` (and `serde::Serialize` when serde is enabled).
-6. Adds `#[serde(skip)]` to fields marked `#[recallable(skip)]`.
+4. With the serde feature only:
+   1. checks for duplicate `Serialize` derives;
+   2. adds `#[serde(skip)]` to fields marked `#[recallable(skip)]`, mirroring
+      `cfg_attr` conditions;
+   3. rejects Serde attributes that generated mementos would not inherit
+      (`serde_attributes::validate_generated_memento_attrs`).
+5. Appends `#[derive(Recallable, Recall)]` (and `serde::Serialize` when serde is
+   enabled) after the item's other attributes, then moves item-level
+   `#[recallable(...)]` helpers, including ones inside `cfg_attr`, after the derive.
+   - The derive stays after other attributes so that attribute macros written after
+     `#[recallable_model]` run first and the derive sees their output.
+   - The helpers must follow the derive that introduces them; otherwise rustc reports
+     `legacy_derive_helpers`.
 
 `ModelItem` is a local enum over `ItemStruct` / `ItemEnum` that provides a
 uniform interface for attribute manipulation (`add_derives`, `add_serde_skip_attrs`,
@@ -106,7 +116,7 @@ auto-adds `Serialize` when serde is enabled.
 A thin coordination layer that:
 
 - Re-exports IR types and codegen functions for `lib.rs` to consume.
-- Defines feature-flag constants: `SERDE_ENABLED` and `IMPL_FROM_ENABLED`.
+- Defines the feature-flag constant `SERDE_ENABLED`.
 - Provides three analysis entry points:
   - `analyze_item()` — builds `ItemIr` (struct or enum).
   - `analyze_recall_input()` — same, but also validates enum recall-derive eligibility.
@@ -136,8 +146,10 @@ enum ItemIr<'a> {
 ```
 
 The top-level dispatch type. `ItemIr::analyze()` routes to the appropriate IR
-constructor based on `syn::Data`. Also handles item-level attribute parsing
-(`skip_memento_default_derives`).
+constructor based on `syn::Data`. `parse_item_options()` parses item-level
+`#[recallable(...)]` options into `ItemOptions` (`skip_memento_default_derives`,
+`impl_from`); `ItemIr::impl_from()` tells `derive_recallable` whether to emit the
+`From` impl.
 
 #### `fields.rs` — Field analysis
 
@@ -248,7 +260,7 @@ The struct-specific IR. Built by `StructIr::analyze()`:
 3. Build `GenericParamLookup`, collect field IRs + generic usage.
 4. Run `plan_memento_generics()` → generic param plans + filtered where-clause.
 5. Detect marker param indices (retained params not referenced by any kept field).
-6. Parse `skip_memento_default_derives`.
+6. Parse item-level options (`ItemOptions`).
 
 Key accessors: `struct_type()`, `memento_name()`, `visibility()`, `shape()`,
 `impl_generics()`, `memento_fields()` (iterator over non-skipped fields),
@@ -387,7 +399,8 @@ Generates `impl Recall for Type { fn recall(&mut self, memento) { ... } }`.
 
 **Directory:** `src/context/from_impl/`
 
-Generates `impl From<Type> for TypeMemento` (behind the `impl_from` feature).
+Generates `impl From<Type> for TypeMemento` for items annotated with
+`#[recallable(impl_from)]`.
 
 **Structs** (`structs.rs`):
 
@@ -495,18 +508,20 @@ downstream user's crate):
 ```rust
 // context.rs
 pub(super) const SERDE_ENABLED: bool = cfg!(feature = "serde");
-pub(super) const IMPL_FROM_ENABLED: bool = cfg!(feature = "impl_from");
 ```
 
-These are module-level constants, not part of `CodegenEnv`. They gate:
+This is a module-level constant, not part of `CodegenEnv`. It gates:
 
-| Flag        | Effect                                                                        |
-|-------------|-------------------------------------------------------------------------------|
-| `serde`     | 1. Memento derives `Deserialize`;                                             |
-|             | 2. `#[recallable_model]` adds `Serialize`; `#[serde(skip)]` on marker fields; |
-|             | 3. `DeserializeOwned` bounds on nested mementos                               |
-|-------------|-------------------------------------------------------------------------------|
-| `impl_from` | `From<Type>` impl generated for memento types                                 |
+| Flag    | Effect                                                                        |
+|---------|-------------------------------------------------------------------------------|
+| `serde` | 1. Memento derives `Deserialize`;                                             |
+|         | 2. `#[recallable_model]` adds `Serialize`; `#[serde(skip)]` on marker fields; |
+|         | 3. `DeserializeOwned` bounds on nested mementos                               |
+
+`From<Type>` generation is not a feature flag. It is opted into per item with
+`#[recallable(impl_from)]`, because its `Memento: From<FieldType>` bounds can fail
+for concrete field types, and a Cargo feature would apply that to every crate in
+the build through feature unification.
 
 ---
 

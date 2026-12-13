@@ -19,10 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only fields of `PhantomData` types that are decorated with `#[recallable(skip)]` can include
   generic type parameters for lifetimes.
 
-- Enum derives no longer add the private inherent method
-  `__recallable_restore_from_memento` to the source enum; the variant match now lives in the
-  generated `Recall` impl. User code can define a method with that name, and enums that only
-  derive `Recallable` get no inherent methods.
+- **Breaking:** `From<Type>` generation for mementos is now opted into per item with
+  `#[recallable(impl_from)]`. The `impl_from` and `full` Cargo features are removed.
+  The feature was not additive: enabling it anywhere in a build added
+  `Memento: From<FieldType>` bounds to every derive in every crate, which broke derives whose
+  `#[recallable]` fields have concrete types without such a `From` impl. To migrate:
+  - drop `impl_from` / `full` from your `recallable` dependency (use `features = ["serde"]` in
+    place of `full`);
+  - add `#[recallable(impl_from)]` to each type that needs `From<Type>`, and to the derived
+    types of its `#[recallable]` fields, which the generated `From` impl converts too;
+  - write the attribute after `#[derive(Recallable)]` or `#[recallable_model]`.
+
+- **Breaking:** `#[recallable(...)]` on an enum variant is now a compile error instead of being
+  ignored.
 
 ### Fixed
 
