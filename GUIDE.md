@@ -579,6 +579,196 @@ Every `Recall` type automatically implements `TryRecall` with
 `core::convert::Infallible`, so infallible models still fit APIs that expect
 `TryRecall`.
 
+### `Recall` and a custom `TryRecall` are mutually exclusive
+
+The automatic implementation is a blanket impl,
+`impl<T: Recall> TryRecall for T`. Rust allows only one `TryRecall`
+implementation per type, so a type that implements `Recall` cannot also have
+a hand-written `TryRecall`. Writing one fails with `E0119: conflicting
+implementations of trait TryRecall`.
+
+In practice, a type that needs validation:
+
+- cannot use `#[recallable_model]` or `#[derive(Recall)]`, because both
+  produce a `Recall` impl
+- must apply the memento in `try_recall` itself, because the generated
+  `recall` is not available to delegate to
+- cannot be stored as a `#[recallable]` field of a type that derives `Recall`,
+  because that derive requires the field type to implement `Recall`
+
+A type that needs validation usually implements all three pieces by hand: the
+memento type, `Recallable`, and `TryRecall`, as in the `Config` example above.
+`#[derive(Recallable)]` rarely fits such a type, because the derive copies
+fields one to one, while fallible restore usually needs more:
+
+- the memento often is not a mirror of the source fields: it may store a
+  value derived from runtime state, and leave out state that cannot be
+  serialized
+- `try_recall` may have to rebuild runtime state, such as advancing an input
+  source to the saved position, and that step can fail
+- the `Recallable` impl may apply only to some generic instantiations or be
+  behind a `cfg`
+- the memento may need its own derives, constructors usable from tests in
+  other modules, or Serde attributes, which a generated memento cannot have
+
+The following example restores a replayer after a restart. The memento stores
+how many input items were consumed instead of the input itself, and
+`try_recall` validates the memento, replays the input to the saved position,
+and only then applies the saved state.
+
+```rust
+use core::fmt;
+use recallable::{Recallable, TryRecall};
+
+/// Consumes an ordered input stream and keeps a queue of pending timers.
+struct Replayer<I: Iterator<Item = u64>> {
+    /// Runtime-only: the input stream cannot be serialized.
+    input: I,
+    /// Number of input items consumed so far.
+    consumed: u64,
+    /// Logical time of the last processed item.
+    now: u64,
+    /// Pending timers, sorted ascending.
+    timers: Vec<u64>,
+}
+
+impl<I: Iterator<Item = u64>> Replayer<I> {
+    fn new(input: I) -> Self {
+        Self { input, consumed: 0, now: 0, timers: Vec::new() }
+    }
+
+    fn step(&mut self) -> Option<u64> {
+        let at = self.input.next()?;
+        self.consumed += 1;
+        self.now = at;
+        self.timers.retain(|&t| t > at);
+        Some(at)
+    }
+
+    fn checkpoint(&self) -> ReplayerMemento {
+        ReplayerMemento {
+            now: self.now,
+            consumed: self.consumed,
+            timers: self.timers.clone(),
+        }
+    }
+}
+
+/// Not a mirror of `Replayer`: it stores how far the input was consumed instead
+/// of the input itself.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ReplayerMemento {
+    now: u64,
+    consumed: u64,
+    timers: Vec<u64>,
+}
+
+impl<I: Iterator<Item = u64>> Recallable for Replayer<I> {
+    type Memento = ReplayerMemento;
+}
+
+#[derive(Debug, PartialEq)]
+enum RestoreError {
+    /// A pending timer is not after the saved logical time.
+    StaleTimer { now: u64, timer: u64 },
+    /// The fresh input ended before reaching the saved position.
+    InputTooShort { expected: u64, actual: u64 },
+}
+
+impl fmt::Display for RestoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::StaleTimer { now, timer } => {
+                write!(f, "timer at {timer} is not after saved time {now}")
+            }
+            Self::InputTooShort { expected, actual } => {
+                write!(f, "input ended at item {actual}, expected {expected}")
+            }
+        }
+    }
+}
+
+impl core::error::Error for RestoreError {}
+
+impl<I: Iterator<Item = u64>> TryRecall for Replayer<I> {
+    type Error = RestoreError;
+
+    /// Call on a fresh `Replayer` whose input yields the same items as before.
+    fn try_recall(&mut self, memento: Self::Memento) -> Result<(), Self::Error> {
+        let ReplayerMemento { now, consumed, timers } = memento;
+
+        // 1. Validate the memento itself before touching `self`.
+        if let Some(&timer) = timers.first()
+            && timer <= now
+        {
+            return Err(RestoreError::StaleTimer { now, timer });
+        }
+
+        // 2. Rebuild runtime state that the memento cannot hold: skip the input
+        //    items that were already processed.
+        for _ in 0..consumed {
+            if self.input.next().is_none() {
+                return Err(RestoreError::InputTooShort {
+                    expected: consumed,
+                    actual: self.consumed,
+                });
+            }
+            self.consumed += 1;
+        }
+
+        // 3. Apply the saved state.
+        self.now = now;
+        self.timers = timers;
+        Ok(())
+    }
+}
+
+let items = [10, 20, 30, 40];
+
+let mut running = Replayer::new(items.into_iter());
+running.step();
+running.step();
+running.timers = vec![25, 35];
+let saved = serde_json::to_string(&running.checkpoint()).unwrap();
+
+// After a restart: a fresh replayer over the same input.
+let mut restored = Replayer::new(items.into_iter());
+restored.try_recall(serde_json::from_str(&saved).unwrap()).unwrap();
+assert_eq!((restored.now, restored.consumed), (20, 2));
+assert_eq!(restored.timers, [25, 35]);
+assert_eq!(restored.step(), Some(30));
+
+// A stale timer is rejected before any input is consumed.
+let mut fresh = Replayer::new(items.into_iter());
+let stale = ReplayerMemento { now: 20, consumed: 2, timers: vec![20] };
+assert_eq!(
+    fresh.try_recall(stale),
+    Err(RestoreError::StaleTimer { now: 20, timer: 20 })
+);
+assert_eq!(fresh.consumed, 0);
+
+// Input that is shorter than the checkpoint is reported.
+let mut short = Replayer::new([10].into_iter());
+let ahead = ReplayerMemento { now: 20, consumed: 2, timers: vec![] };
+assert_eq!(
+    short.try_recall(ahead),
+    Err(RestoreError::InputTooShort { expected: 2, actual: 1 })
+);
+```
+
+Order the steps so that a failure leaves the value in a state you can
+document. Here, a stale timer is rejected before anything changes. If the
+input runs out, the skipped items stay consumed but `now` and `timers` keep
+their old values, so the caller should build a fresh `Replayer` before
+retrying.
+
+If the memento happens to be a plain mirror of the source fields and the only
+extra step is validation, you can `#[derive(Recallable)]` and write only
+`TryRecall`. Keep in mind that the generated memento fields are private to the
+module that defines the source type, so `try_recall` must live in that module
+or one of its descendants (`E0616` otherwise), and that Serde attributes are
+rejected on the derive path.
+
 ## In-memory snapshots with `impl_from`
 
 Enable `impl_from` when you want a derived `From<Type>` implementation for
@@ -916,7 +1106,7 @@ pub trait TryRecall: Recallable {
 - Generated memento fields remain private
 - Memento shape for `#[recallable]` fields is delegated to the field type
 - `TryRecall` is automatically implemented for all `Recall` types with
-  `Infallible`
+  `Infallible`; such types cannot have a custom `TryRecall`
 
 ## Current limitations
 
