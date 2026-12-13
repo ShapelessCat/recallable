@@ -26,7 +26,6 @@ cargo build
 ```bash
 cargo test --package recallable
 cargo test --package recallable --no-default-features
-cargo test --package recallable --features impl_from
 cargo test --package recallable --all-features
 ```
 
@@ -42,7 +41,7 @@ cargo run -p recallable --example basic_model
 cargo run -p recallable --example nested_generic
 cargo run -p recallable --example postcard_roundtrip
 cargo run -p recallable --no-default-features --example manual_no_serde
-cargo run -p recallable --no-default-features --features impl_from --example impl_from_roundtrip
+cargo run -p recallable --no-default-features --example impl_from_roundtrip
 ```
 
 ## Making Changes

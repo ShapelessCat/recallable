@@ -19,7 +19,6 @@ proc-macro = true
 
 [features]
 serde = []
-impl_from = []
 
 [dependencies]
 proc-macro-crate = "3.5.0"

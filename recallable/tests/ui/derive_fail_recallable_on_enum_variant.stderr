@@ -1,0 +1,5 @@
+error: `#[recallable(...)]` is not supported on enum variants; put item-level options on the enum and `skip` / `#[recallable]` on fields
+ --> tests/ui/derive_fail_recallable_on_enum_variant.rs:5:5
+  |
+5 |     #[recallable(impl_from)]
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^

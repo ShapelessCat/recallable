@@ -18,8 +18,8 @@
 //!
 //! - `#[derive(Recallable)]`: generates an internal companion memento type, exposes
 //!   it as `<Type as Recallable>::Memento`, and emits the `Recallable` impl; with the
-//!   `impl_from` Cargo feature it also generates `From<Type>` for the memento type
-//!   for in-memory snapshot workflows.
+//!   item-level `#[recallable(impl_from)]` attribute it also generates `From<Type>` for
+//!   the memento type for in-memory snapshot workflows.
 //!
 //! - `#[derive(Recall)]`: generates the `Recall` implementation, recursively
 //!   recalls struct fields annotated with `#[recallable]`, and supports enums only
@@ -105,10 +105,11 @@ pub fn recallable_model(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `#[recallable(skip_memento_default_derives)]`. When serde is enabled, `Deserialize` is
 /// still derived on the memento even with this attribute.
 ///
-/// When the `impl_from` feature is enabled for the macro crate, a
-/// `From<Type>` implementation is also generated for the memento type. This is useful for
-/// in-memory snapshot flows. For `#[recallable]` fields, that additionally requires
-/// `<FieldType as Recallable>::Memento: From<FieldType>`.
+/// Annotate the item with `#[recallable(impl_from)]` to also generate a `From<Type>`
+/// implementation for the memento type. This is useful for in-memory snapshot flows. For
+/// `#[recallable]` fields, that additionally requires
+/// `<FieldType as Recallable>::Memento: From<FieldType>`. The attribute applies only to the
+/// annotated item, so it never changes how other types or crates compile.
 #[proc_macro_derive(Recallable, attributes(recallable))]
 pub fn derive_recallable(input: TokenStream) -> TokenStream {
     let input: DeriveInput = parse_macro_input!(input as DeriveInput);
@@ -125,7 +126,7 @@ pub fn derive_recallable(input: TokenStream) -> TokenStream {
 
     let memento_struct = context::gen_memento_type(&ir, &env);
     let recallable_impl = context::gen_recallable_impl(&ir, &env);
-    let from_impl = context::IMPL_FROM_ENABLED.then_some(context::gen_from_impl(&ir, &env));
+    let from_impl = ir.impl_from().then(|| context::gen_from_impl(&ir, &env));
 
     let output = quote! {
         const _: () = {

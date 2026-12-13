@@ -12,10 +12,11 @@ use crate::context::internal::shared::fields::{FieldIr, FieldStrategy, collect_f
 use crate::context::internal::shared::generics::{
     GenericParamLookup, GenericParamPlan, collect_marker_param_indices, plan_memento_generics,
 };
-use crate::context::internal::shared::item::has_skip_memento_default_derives;
+use crate::context::internal::shared::item::{ItemOptions, parse_item_options};
 use crate::context::internal::shared::lifetime::{
     collect_item_lifetimes, validate_no_borrowed_fields,
 };
+use crate::context::internal::shared::util::is_recallable_attr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VariantShape {
@@ -58,7 +59,7 @@ pub(crate) struct EnumIr<'a> {
     generic_params: Vec<GenericParamPlan<'a>>,
     memento_where_clause: Option<WhereClause>,
     marker_param_indices: Vec<usize>,
-    skip_memento_default_derives: bool,
+    options: ItemOptions,
 }
 
 pub(crate) fn build_binding_ident(field: &FieldIr<'_>, index: usize) -> syn::Ident {
@@ -91,6 +92,21 @@ fn is_absolute_phantom_data(ty: &syn::Type) -> bool {
     )
 }
 
+/// `#[recallable(...)]` is meaningful on the item and on fields, not on variants.
+///
+/// Rejecting it avoids silently ignoring options such as `impl_from` or `skip` that were
+/// meant for the enum or for a field.
+fn reject_variant_recallable_attrs(variant: &syn::Variant) -> syn::Result<()> {
+    match variant.attrs.iter().find(|attr| is_recallable_attr(attr)) {
+        Some(attr) => Err(syn::Error::new_spanned(
+            attr,
+            "`#[recallable(...)]` is not supported on enum variants; \
+             put item-level options on the enum and `skip` / `#[recallable]` on fields",
+        )),
+        None => Ok(()),
+    }
+}
+
 fn collect_variant_irs<'a>(
     variants: &'a syn::punctuated::Punctuated<syn::Variant, syn::Token![,]>,
     generic_lookup: &GenericParamLookup<'a>,
@@ -102,6 +118,7 @@ fn collect_variant_irs<'a>(
     let mut variant_irs = Vec::with_capacity(variants.len());
 
     for variant in variants {
+        reject_variant_recallable_attrs(variant)?;
         let (variant_usage, fields) = collect_field_irs(&variant.fields, generic_lookup)?;
         usage.retained.extend(variant_usage.retained);
         usage
@@ -159,7 +176,7 @@ impl<'a> EnumIr<'a> {
             generic_params,
             memento_where_clause,
             marker_param_indices,
-            skip_memento_default_derives: has_skip_memento_default_derives(input)?,
+            options: parse_item_options(input)?,
         })
     }
 
@@ -192,7 +209,12 @@ impl<'a> EnumIr<'a> {
 
     #[must_use]
     pub(crate) const fn memento_trait_spec(&self) -> MementoTraitSpec {
-        MementoTraitSpec::new(SERDE_ENABLED, self.skip_memento_default_derives)
+        MementoTraitSpec::new(SERDE_ENABLED, self.options.skip_memento_default_derives)
+    }
+
+    #[must_use]
+    pub(crate) const fn impl_from(&self) -> bool {
+        self.options.impl_from
     }
 
     pub(crate) const fn memento_where_clause(&self) -> Option<&WhereClause> {
