@@ -258,6 +258,11 @@ impl Recall for EngineState {
   same field is marked `#[recallable(skip)]`.
 - There is intentionally no `#[derive(TryRecall)]`; fallible recall is where
   application-specific validation belongs.
+- Every `Recall` type gets `TryRecall` automatically (with `Infallible`), so a type with a
+  custom, validating `TryRecall` must not implement `Recall`. Such types usually define their
+  memento and implement `Recallable` and `TryRecall` by hand; see
+  [`Recall` and a custom `TryRecall` are mutually exclusive](GUIDE.md#recall-and-a-custom-tryrecall-are-mutually-exclusive)
+  in the guide.
 - Generated mementos are meant to be named through `<Type as Recallable>::Memento`.
 - Generated memento fields remain private.
 

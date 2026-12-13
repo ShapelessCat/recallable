@@ -378,6 +378,11 @@ pub trait Recall: Recallable {
 /// This trait lets you apply a memento with validation and return a custom error
 /// if it cannot be applied.
 ///
+/// Every [`Recall`] type already implements `TryRecall` through a blanket impl with
+/// [`core::convert::Infallible`] as the error type, so implement `TryRecall` manually only on
+/// types that do not implement [`Recall`]. Such a type cannot use `#[recallable_model]` or
+/// `#[derive(Recall)]`, and cannot be a `#[recallable]` field of a type that derives `Recall`.
+///
 /// ## Usage
 ///
 /// ```rust
@@ -452,6 +457,10 @@ pub trait TryRecall: Recallable {
 
 /// Blanket implementation for all [`Recall`] types, where recalling is
 /// infallible.
+///
+/// Because of this impl, a type that implements [`Recall`] cannot also provide its own
+/// [`TryRecall`] implementation (`E0119`). A type that needs validation usually defines its
+/// memento and implements [`Recallable`] and [`TryRecall`] by hand, without [`Recall`].
 impl<T: Recall> TryRecall for T {
     type Error = core::convert::Infallible;
 
