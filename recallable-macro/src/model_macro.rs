@@ -196,6 +196,29 @@ fn state_for_predicate(
     }
 }
 
+/// Whether `attr` is `#[recallable(...)]` or a `cfg_attr` that expands to one.
+fn is_item_helper_attr(attr: &Attribute) -> bool {
+    is_recallable_meta(&attr.meta)
+}
+
+fn is_recallable_meta(meta: &Meta) -> bool {
+    if meta.path().is_ident("recallable") {
+        return true;
+    }
+    if !meta.path().is_ident("cfg_attr") {
+        return false;
+    }
+    let Meta::List(list) = meta else {
+        return false;
+    };
+    list.parse_args_with(|input: syn::parse::ParseStream<'_>| {
+        let _predicate: Meta = input.parse()?;
+        let _: Token![,] = input.parse()?;
+        Punctuated::<Meta, Token![,]>::parse_terminated(input)
+    })
+    .is_ok_and(|nested| nested.iter().any(is_recallable_meta))
+}
+
 fn merge_cfg_attr_state(
     attr: &Attribute,
     states: &mut Vec<ConditionalSerdeState>,
@@ -329,10 +352,23 @@ impl ModelItem {
         }
     }
 
+    /// Appends the derive after the item's other attributes, then moves item-level
+    /// `#[recallable(...)]` helpers (also inside `cfg_attr`) after it.
+    ///
+    /// The derive must stay last so that attribute macros written after
+    /// `#[recallable_model]` run first and the derive sees their output. The helpers
+    /// must follow the derive that introduces them, or rustc rejects them with
+    /// `legacy_derive_helpers`.
     fn add_derives(&mut self) {
         let crate_path = crate_path();
         let derives = build_model_derive_attr(&crate_path);
-        self.attrs_mut().push(derives);
+        let attrs = self.attrs_mut();
+        let (helpers, others): (Vec<_>, Vec<_>) = core::mem::take(attrs)
+            .into_iter()
+            .partition(is_item_helper_attr);
+        attrs.extend(others);
+        attrs.push(derives);
+        attrs.extend(helpers);
     }
 
     fn add_serde_skip_attrs(&mut self) -> syn::Result<()> {
@@ -493,6 +529,78 @@ mod tests {
         .unwrap_err();
 
         assert!(error.to_string().contains("already derives"));
+    }
+
+    fn expanded_attr_paths(item: proc_macro2::TokenStream) -> Vec<String> {
+        let expanded: syn::ItemStruct =
+            syn::parse2(expand_tokens(quote!(), item).unwrap()).unwrap();
+        expanded
+            .attrs
+            .iter()
+            .map(|attr| quote::ToTokens::to_token_stream(&attr.meta).to_string())
+            .collect()
+    }
+
+    #[test]
+    fn expand_tokens_appends_derive_and_moves_item_helpers_after_it() {
+        let attrs = expanded_attr_paths(quote! {
+            #[recallable(skip_memento_default_derives)]
+            #[some_attribute_macro]
+            #[cfg_attr(all(), recallable(skip_memento_default_derives))]
+            #[cfg_attr(all(), allow(dead_code))]
+            #[derive(Clone)]
+            struct Example {
+                value: u32,
+            }
+        });
+
+        assert_eq!(attrs.len(), 6, "{attrs:?}");
+        assert_eq!(attrs[0], "some_attribute_macro");
+        assert_eq!(attrs[1], "cfg_attr (all () , allow (dead_code))");
+        assert_eq!(attrs[2], "derive (Clone)");
+        assert!(attrs[3].starts_with("derive ("), "{attrs:?}");
+        assert!(attrs[3].contains("Recallable"), "{attrs:?}");
+        assert_eq!(attrs[4], "recallable (skip_memento_default_derives)");
+        assert_eq!(
+            attrs[5],
+            "cfg_attr (all () , recallable (skip_memento_default_derives))"
+        );
+    }
+
+    #[test]
+    fn expand_tokens_keeps_attribute_order_without_item_helpers() {
+        let attrs = expanded_attr_paths(quote! {
+            #[some_attribute_macro]
+            #[derive(Clone)]
+            struct Example {
+                value: u32,
+            }
+        });
+
+        assert_eq!(attrs.len(), 3, "{attrs:?}");
+        assert_eq!(attrs[0], "some_attribute_macro");
+        assert_eq!(attrs[1], "derive (Clone)");
+        assert!(attrs[2].contains("Recallable"), "{attrs:?}");
+    }
+
+    #[test]
+    fn item_helper_detection_ignores_malformed_cfg_attr() {
+        assert!(super::is_item_helper_attr(
+            &parse_quote!(#[recallable(skip_memento_default_derives)])
+        ));
+        assert!(super::is_item_helper_attr(
+            &parse_quote!(#[cfg_attr(all(), cfg_attr(test, recallable(skip_memento_default_derives)))])
+        ));
+        assert!(!super::is_item_helper_attr(&parse_quote!(#[cfg_attr])));
+        assert!(!super::is_item_helper_attr(
+            &parse_quote!(#[cfg_attr = "x"])
+        ));
+        assert!(!super::is_item_helper_attr(
+            &parse_quote!(#[cfg_attr(all())])
+        ));
+        assert!(!super::is_item_helper_attr(
+            &parse_quote!(#[serde(rename_all = "camelCase")])
+        ));
     }
 
     #[cfg(feature = "serde")]
